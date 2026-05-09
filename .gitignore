@@ -1,0 +1,6 @@
+.vscode/settings.json
+*.exe
+*.dll
+*.obj
+Thumbs.db
+Desktop.ini

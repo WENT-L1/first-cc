@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>番茄钟 - Pomodoro Timer</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+  background: #0f0f14;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.container {
+  text-align: center;
+  padding: 48px 40px;
+  border-radius: 24px;
+  background: #1a1a24;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.05);
+  min-width: 380px;
+}
+
+.title {
+  font-size: 14px;
+  font-weight: 500;
+  color: #888;
+  letter-spacing: 4px;
+  text-transform: uppercase;
+  margin-bottom: 32px;
+}
+
+.timer-ring {
+  position: relative;
+  width: 260px;
+  height: 260px;
+  margin: 0 auto 24px;
+}
+
+.ring-bg {
+  fill: none;
+  stroke: #2a2a36;
+  stroke-width: 8;
+}
+
+.ring-progress {
+  fill: none;
+  stroke: #e85d5d;
+  stroke-width: 8;
+  stroke-linecap: round;
+  transform: rotate(-90deg);
+  transform-origin: center;
+  transition: stroke-dashoffset 0.3s linear;
+}
+
+.ring-progress.break {
+  stroke: #5db8e8;
+}
+
+.timer-text {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 56px;
+  font-weight: 200;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 2px;
+}
+
+.mode-label {
+  font-size: 13px;
+  color: #666;
+  letter-spacing: 3px;
+  margin-bottom: 20px;
+  min-height: 20px;
+}
+
+.mode-label .dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 6px;
+  vertical-align: middle;
+  position: relative;
+  top: -1px;
+}
+
+.dot.work { background: #e85d5d; }
+.dot.break { background: #5db8e8; }
+
+.buttons {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  margin-bottom: 28px;
+}
+
+.btn {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  border: none;
+  cursor: pointer;
+  font-size: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s ease;
+  background: #2a2a36;
+  color: #ccc;
+}
+
+.btn:hover {
+  background: #3a3a48;
+  color: #fff;
+}
+
+.btn:active {
+  transform: scale(0.94);
+}
+
+.btn-primary {
+  width: 60px;
+  height: 60px;
+  background: #e85d5d;
+  color: #fff;
+  font-size: 24px;
+}
+
+.btn-primary:hover {
+  background: #f06868;
+}
+
+.btn-primary.break-btn {
+  background: #5db8e8;
+}
+
+.btn-primary.break-btn:hover {
+  background: #6dc8f8;
+}
+
+.session-info {
+  color: #555;
+  font-size: 12px;
+  letter-spacing: 1px;
+}
+
+.session-info span {
+  color: #888;
+  font-weight: 500;
+}
+
+.settings-row {
+  display: flex;
+  gap: 16px;
+  justify-content: center;
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid #2a2a36;
+}
+
+.setting {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.setting label {
+  font-size: 10px;
+  color: #555;
+  letter-spacing: 1px;
+}
+
+.setting input {
+  width: 56px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid #333;
+  background: #1a1a24;
+  color: #ccc;
+  font-size: 14px;
+  text-align: center;
+  font-family: inherit;
+}
+
+.setting input:focus {
+  outline: none;
+  border-color: #555;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+.finished .timer-text {
+  animation: pulse 0.8s ease-in-out infinite;
+}
+</style>
+</head>
+<body>
+
+<div class="container" id="app">
+  <div class="title">番茄钟</div>
+
+  <div class="mode-label" id="modeLabel">
+    <span class="dot work"></span>专注
+  </div>
+
+  <div class="timer-ring">
+    <svg width="260" height="260" viewBox="0 0 260 260">
+      <circle class="ring-bg" cx="130" cy="130" r="116"/>
+      <circle class="ring-progress" id="progressRing" cx="130" cy="130" r="116"
+              stroke-dasharray="728.85" stroke-dashoffset="0"/>
+    </svg>
+    <div class="timer-text" id="timerText">25:00</div>
+  </div>
+
+  <div class="buttons">
+    <button class="btn" id="btnReset" title="重置">⟲</button>
+    <button class="btn btn-primary" id="btnStart" title="开始">▶</button>
+    <button class="btn" id="btnSkip" title="跳过">⏭</button>
+  </div>
+
+  <div class="session-info">
+    今日已完成 <span id="sessionCount">0</span> 个番茄
+  </div>
+
+  <div class="settings-row">
+    <div class="setting">
+      <label>专注（分）</label>
+      <input type="number" id="workDuration" value="25" min="1" max="120">
+    </div>
+    <div class="setting">
+      <label>短休（分）</label>
+      <input type="number" id="shortBreak" value="5" min="1" max="60">
+    </div>
+    <div class="setting">
+      <label>长休（分）</label>
+      <input type="number" id="longBreak" value="15" min="1" max="60">
+    </div>
+  </div>
+</div>
+
+<script>
+const CIRCUMFERENCE = 2 * Math.PI * 116; // ~728.85
+
+const $timerText = document.getElementById('timerText');
+const $progressRing = document.getElementById('progressRing');
+const $modeLabel = document.getElementById('modeLabel');
+const $btnStart = document.getElementById('btnStart');
+const $btnReset = document.getElementById('btnReset');
+const $btnSkip = document.getElementById('btnSkip');
+const $sessionCount = document.getElementById('sessionCount');
+const $app = document.getElementById('app');
+const $workDuration = document.getElementById('workDuration');
+const $shortBreak = document.getElementById('shortBreak');
+const $longBreak = document.getElementById('longBreak');
+
+let timer = null;
+let mode = 'work';       // 'work' | 'shortBreak' | 'longBreak'
+let secondsLeft = 25 * 60;
+let totalSeconds = 25 * 60;
+let running = false;
+let sessionCount = parseInt(localStorage.getItem('pomodoro_sessions_today') || '0');
+let todayDate = localStorage.getItem('pomodoro_date');
+
+// Check if it's a new day
+const today = new Date().toDateString();
+if (todayDate !== today) {
+  sessionCount = 0;
+  localStorage.setItem('pomodoro_date', today);
+}
+$sessionCount.textContent = sessionCount;
+
+function formatTime(s) {
+  const m = Math.floor(s / 60);
+  const sec = s % 60;
+  return String(m).padStart(2, '0') + ':' + String(sec).padStart(2, '0');
+}
+
+function updateDisplay() {
+  $timerText.textContent = formatTime(secondsLeft);
+  const progress = secondsLeft / totalSeconds;
+  $progressRing.style.strokeDashoffset = CIRCUMFERENCE * (1 - progress);
+}
+
+function updateModeUI() {
+  $progressRing.classList.remove('break');
+  $btnStart.classList.remove('break-btn');
+
+  if (mode === 'work') {
+    $modeLabel.innerHTML = '<span class="dot work"></span>专注';
+    totalSeconds = parseInt($workDuration.value) * 60;
+  } else if (mode === 'shortBreak') {
+    $modeLabel.innerHTML = '<span class="dot break"></span>短休';
+    $progressRing.classList.add('break');
+    $btnStart.classList.add('break-btn');
+    totalSeconds = parseInt($shortBreak.value) * 60;
+  } else {
+    $modeLabel.innerHTML = '<span class="dot break"></span>长休';
+    $progressRing.classList.add('break');
+    $btnStart.classList.add('break-btn');
+    totalSeconds = parseInt($longBreak.value) * 60;
+  }
+  secondsLeft = totalSeconds;
+  updateDisplay();
+}
+
+function tick() {
+  if (secondsLeft <= 0) {
+    finish();
+    return;
+  }
+  secondsLeft--;
+  updateDisplay();
+}
+
+function finish() {
+  clearInterval(timer);
+  timer = null;
+  running = false;
+  updateStartButton();
+
+  if (mode === 'work') {
+    sessionCount++;
+    $sessionCount.textContent = sessionCount;
+    localStorage.setItem('pomodoro_sessions_today', sessionCount);
+
+    // Every 4 work sessions → long break, else short break
+    if (sessionCount % 4 === 0) {
+      mode = 'longBreak';
+    } else {
+      mode = 'shortBreak';
+    }
+  } else {
+    mode = 'work';
+  }
+
+  updateModeUI();
+  notify();
+  flashAnimation();
+}
+
+function flashAnimation() {
+  $app.classList.add('finished');
+  setTimeout(() => $app.classList.remove('finished'), 2000);
+}
+
+function notify() {
+  const title = mode === 'work' ? '🍅 开始专注！' : '☕ 休息时间！';
+  const body = mode === 'work'
+    ? '休息结束，准备开始下一个番茄'
+    : '番茄完成，休息一下吧';
+
+  // Browser notification
+  if (Notification.permission === 'granted') {
+    new Notification(title, { body, icon: '🍅' });
+  }
+
+  // Attempt audio beep via oscillator
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.type = 'sine';
+    gain.gain.value = 0.15;
+
+    if (mode === 'work') {
+      // Rising triple beep for "back to work"
+      [440, 554, 659].forEach((freq, i) => {
+        setTimeout(() => {
+          osc.frequency.value = freq;
+          gain.gain.value = 0.15;
+          setTimeout(() => { gain.gain.value = 0; }, 150);
+        }, i * 200);
+      });
+      osc.start();
+      setTimeout(() => { osc.stop(); ctx.close(); }, 700);
+    } else {
+      // Two-tone chime for "break time"
+      [523, 659].forEach((freq, i) => {
+        setTimeout(() => {
+          osc.frequency.value = freq;
+          gain.gain.value = 0.15;
+          setTimeout(() => { gain.gain.value = 0; }, 300);
+        }, i * 350);
+      });
+      osc.start();
+      setTimeout(() => { osc.stop(); ctx.close(); }, 800);
+    }
+  } catch (_) { /* audio not available */ }
+}
+
+function updateStartButton() {
+  $btnStart.textContent = running ? '⏸' : '▶';
+}
+
+function startPause() {
+  if (running) {
+    clearInterval(timer);
+    timer = null;
+    running = false;
+    updateStartButton();
+  } else {
+    running = true;
+    updateStartButton();
+    timer = setInterval(tick, 1000);
+  }
+}
+
+function reset() {
+  clearInterval(timer);
+  timer = null;
+  running = false;
+  updateModeUI();
+  updateStartButton();
+}
+
+function skip() {
+  if (mode === 'work') {
+    mode = 'shortBreak';
+  } else {
+    mode = 'work';
+  }
+  clearInterval(timer);
+  timer = null;
+  running = false;
+  updateModeUI();
+  updateStartButton();
+}
+
+// Event listeners
+$btnStart.addEventListener('click', startPause);
+$btnReset.addEventListener('click', reset);
+$btnSkip.addEventListener('click', skip);
+
+[$workDuration, $shortBreak, $longBreak].forEach(input => {
+  input.addEventListener('change', () => {
+    if (!running) {
+      updateModeUI();
+    }
+  });
+});
+
+// Keyboard shortcuts
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.code === 'Space') {
+    e.preventDefault();
+    startPause();
+  } else if (e.code === 'KeyR') {
+    reset();
+  } else if (e.code === 'KeyS') {
+    skip();
+  }
+});
+
+// Request notification permission on first interaction
+document.addEventListener('click', () => {
+  if (Notification.permission === 'default') {
+    Notification.requestPermission();
+  }
+}, { once: true });
+
+// Initial setup
+$progressRing.style.strokeDasharray = CIRCUMFERENCE;
+$progressRing.style.strokeDashoffset = '0';
+updateModeUI();
+</script>
+</body>
+</html>
